@@ -1,0 +1,16 @@
+{
+  "name": "pont-serie-passage-niveau",
+  "version": "1.0.0",
+  "description": "Relaie les messages série de l'Arduino vers le site (base de données)",
+  "main": "pont-serie.js",
+  "scripts": {
+    "start": "node pont-serie.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@serialport/parser-readline": "^12.0.0",
+    "serialport": "^12.0.0"
+  }
+}
