@@ -4,52 +4,60 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Passage à niveau automatisé</title>
+  <meta name="description" content="Supervision d'une maquette de passage à niveau automatisé (Arduino Mega)" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='9' y='1' width='14' height='30' rx='4' fill='%23111827'/%3E%3Ccircle cx='16' cy='8' r='4' fill='%23ef4444'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23f59e0b'/%3E%3Ccircle cx='16' cy='24' r='4' fill='%2322c55e'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="logo" aria-hidden="true">
-        <span></span><span></span><span></span>
-      </div>
+      <div class="logo" aria-hidden="true"><span></span><span></span><span></span></div>
       <div>
         <h1>Passage à niveau automatisé</h1>
-        <p class="subtitle">Arduino Mega · 2× HC-SR04 · Servo SG90 · Feu tricolore</p>
+        <p class="subtitle">Arduino · 2 capteurs à ultrasons · 2 servomoteurs SG90 · 3 feux tricolores · bouton · afficheur</p>
       </div>
     </div>
-    <div class="connexion" id="connexion">
+    <div class="connexion" id="connexion" title="État du serveur et de la base de données">
       <span class="dot"></span>
-      <span id="connexion-texte">Mode simulation</span>
+      <span id="connexion-texte">Connexion…</span>
     </div>
   </header>
 
-  <nav class="tabs" role="tablist">
-    <button class="tab active" data-tab="dashboard" role="tab">Tableau de bord</button>
-    <button class="tab" data-tab="historique" role="tab">Historique</button>
-    <button class="tab" data-tab="parametres" role="tab">Paramètres</button>
+  <nav class="tabs" role="tablist" aria-label="Sections">
+    <button class="tab active" data-tab="dashboard" role="tab" aria-selected="true">Tableau de bord</button>
+    <button class="tab" data-tab="feux" role="tab" aria-selected="false">Feux de circulation</button>
+    <button class="tab" data-tab="pieton" role="tab" aria-selected="false">Passage piéton</button>
+    <button class="tab" data-tab="historique" role="tab" aria-selected="false">Historique des trains</button>
+    <button class="tab" data-tab="base" role="tab" aria-selected="false">Base de données</button>
+    <button class="tab" data-tab="parametres" role="tab" aria-selected="false">Paramètres</button>
   </nav>
 
   <main>
     <!-- ================= TABLEAU DE BORD ================= -->
-    <section class="panel active" id="tab-dashboard">
+    <section class="panel active" id="tab-dashboard" role="tabpanel">
       <div class="stats">
         <div class="stat">
-          <span class="stat-label">Passages aujourd'hui</span>
+          <span class="stat-label">Trains aujourd'hui</span>
           <span class="stat-value" id="stat-passages">0</span>
+          <span class="stat-sub" id="stat-dernier">Aucun passage</span>
         </div>
         <div class="stat">
           <span class="stat-label">Fermeture moyenne</span>
           <span class="stat-value" id="stat-moyenne">–</span>
+          <span class="stat-sub">durée barrières baissées</span>
+        </div>
+        <div class="stat accent">
+          <span class="stat-label">Appuis piéton aujourd'hui</span>
+          <span class="stat-value" id="stat-pieton-jour">0</span>
+          <span class="stat-sub" id="stat-pieton-total">0 au total</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Dernier passage</span>
-          <span class="stat-value" id="stat-dernier">–</span>
-        </div>
-        <div class="stat">
-          <span class="stat-label">Barrière</span>
-          <span class="stat-value" id="stat-barriere">Ouverte</span>
+          <span class="stat-label">Barrières</span>
+          <span class="stat-value" id="stat-barriere">Levées</span>
+          <span class="stat-sub" id="stat-feu">Feu PN vert · feu piéton vert</span>
         </div>
       </div>
 
@@ -61,69 +69,147 @@
             <span class="badge" id="badge-etat">LIBRE</span>
           </div>
 
-          <svg id="scene" viewBox="0 0 800 320" role="img" aria-label="Schéma du passage à niveau">
-            <!-- Route verticale -->
-            <rect x="350" y="0" width="100" height="320" class="road" />
-            <line x1="400" y1="0" x2="400" y2="320" class="road-line" />
+          <svg id="scene" viewBox="0 0 800 460" role="img" aria-label="Schéma du passage à niveau avec la route, le passage piéton et les voitures">
+            <!-- Herbe autour du croisement (comme sur la maquette) -->
+            <rect x="250" y="184" width="300" height="180" rx="40" class="grass" />
+
+            <!-- Route (2 voies) -->
+            <rect x="340" y="0" width="120" height="460" class="road" />
+            <line x1="400" y1="0" x2="400" y2="98" class="road-line" />
+            <line x1="400" y1="154" x2="400" y2="240" class="road-line" />
+            <line x1="400" y1="308" x2="400" y2="460" class="road-line" />
+
+            <!-- Lignes d'arrêt -->
+            <line x1="342" y1="100" x2="398" y2="100" class="stop-line" />
+            <line x1="342" y1="216" x2="398" y2="216" class="stop-line" />
+            <line x1="402" y1="152" x2="458" y2="152" class="stop-line" />
+            <line x1="402" y1="332" x2="458" y2="332" class="stop-line" />
+
+            <!-- Passage piéton -->
+            <g class="zebra">
+              <rect x="348" y="104" width="11" height="44" />
+              <rect x="367" y="104" width="11" height="44" />
+              <rect x="386" y="104" width="11" height="44" />
+              <rect x="405" y="104" width="11" height="44" />
+              <rect x="424" y="104" width="11" height="44" />
+              <rect x="443" y="104" width="11" height="44" />
+            </g>
 
             <!-- Voie ferrée -->
             <g id="traverses"></g>
-            <line x1="0" y1="150" x2="800" y2="150" class="rail" />
-            <line x1="0" y1="178" x2="800" y2="178" class="rail" />
+            <rect x="340" y="246" width="120" height="56" class="platelage" />
+            <line x1="0" y1="260" x2="800" y2="260" class="rail" />
+            <line x1="0" y1="288" x2="800" y2="288" class="rail" />
+
+            <!-- Voitures (ajoutées par app.js) -->
+            <g id="voitures"></g>
 
             <!-- Faisceaux des capteurs -->
-            <line id="beam1" x1="110" y1="232" x2="110" y2="140" class="beam" />
-            <line id="beam2" x1="690" y1="232" x2="690" y2="140" class="beam" />
+            <line id="beam1" x1="110" y1="356" x2="110" y2="256" class="beam" />
+            <line id="beam2" x1="690" y1="356" x2="690" y2="256" class="beam" />
 
             <!-- Capteur 1 (entrée) -->
-            <g transform="translate(110 250)">
+            <g transform="translate(110 372)">
               <rect x="-26" y="-16" width="52" height="30" rx="5" class="sensor" id="sensor1-box" />
               <circle cx="-10" cy="-1" r="7" class="sensor-eye" />
               <circle cx="10" cy="-1" r="7" class="sensor-eye" />
-              <text y="34" class="label">Capteur 1 · entrée</text>
-              <text y="52" class="value" id="txt-c1">— cm</text>
+              <text y="36" class="label">Capteur 1 · entrée</text>
+              <text y="56" class="value" id="txt-c1">— cm</text>
             </g>
 
             <!-- Capteur 2 (sortie) -->
-            <g transform="translate(690 250)">
+            <g transform="translate(690 372)">
               <rect x="-26" y="-16" width="52" height="30" rx="5" class="sensor" id="sensor2-box" />
               <circle cx="-10" cy="-1" r="7" class="sensor-eye" />
               <circle cx="10" cy="-1" r="7" class="sensor-eye" />
-              <text y="34" class="label">Capteur 2 · sortie</text>
-              <text y="52" class="value" id="txt-c2">— cm</text>
+              <text y="36" class="label">Capteur 2 · sortie</text>
+              <text y="56" class="value" id="txt-c2">— cm</text>
             </g>
 
             <!-- Train -->
             <g id="train" transform="translate(-300 0)">
-              <rect x="0" y="138" width="80" height="52" rx="8" class="wagon" />
-              <rect x="86" y="138" width="80" height="52" rx="8" class="wagon" />
-              <path d="M172 138 h52 q22 0 28 26 q-6 26 -28 26 h-52 z" class="loco" />
-              <rect x="226" y="148" width="14" height="10" rx="2" class="loco-window" />
+              <rect x="0" y="250" width="80" height="48" rx="8" class="wagon" />
+              <rect x="86" y="250" width="80" height="48" rx="8" class="wagon" />
+              <path d="M172 250 h52 q22 0 28 24 q-6 24 -28 24 h-52 z" class="loco" />
+              <rect x="226" y="260" width="14" height="10" rx="2" class="loco-window" />
             </g>
 
-            <!-- Barrière (pivot au bord de la route) -->
-            <g transform="translate(340 105)">
-              <g id="barriere-bras">
-                <rect x="0" y="-5" width="118" height="10" rx="5" class="barrier-arm" />
-                <rect x="20" y="-5" width="14" height="10" class="barrier-stripe" />
-                <rect x="52" y="-5" width="14" height="10" class="barrier-stripe" />
-                <rect x="84" y="-5" width="14" height="10" class="barrier-stripe" />
+            <!-- Barrière nord (servo 1) -->
+            <g transform="translate(328 226)">
+              <g class="barriere-bras" id="barriere-1">
+                <rect x="0" y="-5" width="138" height="10" rx="5" class="barrier-arm" />
+                <rect x="22" y="-5" width="14" height="10" class="barrier-stripe" />
+                <rect x="56" y="-5" width="14" height="10" class="barrier-stripe" />
+                <rect x="90" y="-5" width="14" height="10" class="barrier-stripe" />
+                <rect x="122" y="-5" width="14" height="10" class="barrier-stripe" />
               </g>
-              <circle r="10" class="barrier-pivot" />
+              <rect x="-12" y="-12" width="24" height="24" rx="5" class="servo" />
+              <circle r="5" class="barrier-pivot" />
             </g>
 
-            <!-- Feu tricolore -->
-            <g transform="translate(482 18)">
-              <rect width="38" height="104" rx="10" class="light-box" />
-              <circle cx="19" cy="20" r="11" class="led led-rouge" id="led-rouge" />
-              <circle cx="19" cy="52" r="11" class="led led-orange" id="led-orange" />
-              <circle cx="19" cy="84" r="11" class="led led-vert" id="led-vert" />
+            <!-- Barrière sud (servo 2) -->
+            <g transform="translate(472 322)">
+              <g class="barriere-bras" id="barriere-2">
+                <rect x="-138" y="-5" width="138" height="10" rx="5" class="barrier-arm" />
+                <rect x="-36" y="-5" width="14" height="10" class="barrier-stripe" />
+                <rect x="-70" y="-5" width="14" height="10" class="barrier-stripe" />
+                <rect x="-104" y="-5" width="14" height="10" class="barrier-stripe" />
+                <rect x="-136" y="-5" width="14" height="10" class="barrier-stripe" />
+              </g>
+              <rect x="-12" y="-12" width="24" height="24" rx="5" class="servo" />
+              <circle r="5" class="barrier-pivot" />
+            </g>
+
+            <!-- Feu du passage à niveau, côté nord -->
+            <g transform="translate(286 134)">
+              <rect width="30" height="84" rx="8" class="light-box" />
+              <circle cx="15" cy="16" r="9" class="led led-rouge feu-pn-rouge" />
+              <circle cx="15" cy="42" r="9" class="led led-orange feu-pn-orange" />
+              <circle cx="15" cy="68" r="9" class="led led-vert feu-pn-vert" />
+            </g>
+
+            <!-- Feu du passage à niveau, côté sud -->
+            <g transform="translate(484 330)">
+              <rect width="30" height="84" rx="8" class="light-box" />
+              <circle cx="15" cy="16" r="9" class="led led-rouge feu-pn-rouge" />
+              <circle cx="15" cy="42" r="9" class="led led-orange feu-pn-orange" />
+              <circle cx="15" cy="68" r="9" class="led led-vert feu-pn-vert" />
+            </g>
+
+            <!-- Feu du passage piéton (pour les voitures) + bouton -->
+            <g transform="translate(478 70)">
+              <rect width="30" height="84" rx="8" class="light-box" />
+              <circle cx="15" cy="16" r="9" class="led led-rouge" id="feu-pp-rouge" />
+              <circle cx="15" cy="42" r="9" class="led led-orange" id="feu-pp-orange" />
+              <circle cx="15" cy="68" r="9" class="led led-vert" id="feu-pp-vert" />
+            </g>
+            <g id="svg-bouton" class="svg-bouton" transform="translate(538 126)" tabindex="0" role="button" aria-label="Appuyer sur le bouton piéton">
+              <circle r="17" class="bouton-halo" />
+              <rect x="-13" y="-13" width="26" height="26" rx="5" class="bouton-boitier" />
+              <circle r="7" class="bouton-poussoir" />
+              <text y="34" class="label">Bouton</text>
+            </g>
+
+            <!-- Piéton qui traverse -->
+            <g id="pieton" class="pieton" transform="translate(326 126)">
+              <circle cy="-10" r="6" />
+              <rect x="-5" y="-3" width="10" height="16" rx="4" />
             </g>
           </svg>
 
           <div class="controls">
-            <button class="btn primary" id="btn-train">▶ Simuler l'arrivée d'un train</button>
-            <button class="btn" id="btn-reset">Réinitialiser</button>
+            <button class="btn primary" id="btn-train">Simuler l'arrivée d'un train</button>
+            <button class="btn" id="btn-pieton">Appuyer sur le bouton piéton</button>
+            <button class="btn ghost" id="btn-reset">Réinitialiser</button>
+            <label class="toggle" title="Faire circuler des voitures sur la route">
+              <input type="checkbox" id="chk-voitures" checked />
+              <span>Voitures</span>
+            </label>
+          </div>
+          <div class="trafic">
+            <span><strong id="nb-voitures">0</strong> voitures passées</span>
+            <span><strong id="nb-arret">0</strong> à l'arrêt</span>
+            <span class="muted">Les voitures s'arrêtent aux feux rouges et ne s'engagent pas s'il n'y a pas la place de l'autre côté.</span>
           </div>
         </div>
 
@@ -131,37 +217,151 @@
         <div class="card">
           <div class="card-head">
             <h2>Séquence de fonctionnement</h2>
-            <span class="timer" id="timer">0.0 s</span>
+            <span class="timer" id="timer">—</span>
           </div>
           <ol class="steps" id="steps">
-            <li data-etat="LIBRE"><strong>Libre</strong><span>Feu vert, barrière ouverte</span></li>
+            <li data-etat="LIBRE"><strong>Libre</strong><span>Feu vert, barrières levées</span></li>
             <li data-etat="ORANGE"><strong>Détection</strong><span>Train détecté, feu orange</span></li>
-            <li data-etat="FERMETURE"><strong>Fermeture</strong><span>Feu rouge, barrière abaissée</span></li>
+            <li data-etat="FERMETURE"><strong>Fermeture</strong><span>Feu rouge, barrières abaissées</span></li>
             <li data-etat="ATTENTE_SORTIE"><strong>Attente sortie</strong><span>Le train traverse le croisement</span></li>
             <li data-etat="DEGAGEMENT"><strong>Dégagement</strong><span>Vérification que la sortie est libre</span></li>
-            <li data-etat="OUVERTURE"><strong>Ouverture</strong><span>Barrière relevée, retour au vert</span></li>
+            <li data-etat="OUVERTURE"><strong>Ouverture</strong><span>Barrières relevées, retour au vert</span></li>
           </ol>
+          <div class="pieton-etat" id="pieton-etat">
+            <span class="pieton-icone" aria-hidden="true"></span>
+            <div>
+              <strong>Passage piéton</strong>
+              <span id="pieton-etat-texte">Feu vert · les voitures passent</span>
+            </div>
+          </div>
         </div>
       </div>
 
       <!-- Journal type moniteur série -->
       <div class="card">
         <div class="card-head">
-          <h2>Journal</h2>
-          <button class="btn small" id="btn-clear-log">Effacer</button>
+          <h2>Journal <span class="muted">· moniteur série</span></h2>
+          <button class="btn small ghost" id="btn-clear-log">Effacer</button>
         </div>
-        <div class="log" id="log"></div>
+        <div class="log" id="log" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- ================= FEUX DE CIRCULATION ================= -->
+    <section class="panel" id="tab-feux" role="tabpanel">
+      <div class="bandeau-info">
+        <span class="point-live" aria-hidden="true"></span>
+        <span>Tout ce qui est affiché ici est <strong>lu dans la base de données</strong> : chaque changement de couleur
+        (maquette ou simulation) y est enregistré. Mise à jour toutes les 2 secondes.</span>
+      </div>
+
+      <div class="feux-etat" id="feux-etat"></div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Chronologie des couleurs</h2>
+          <div class="head-actions">
+            <div class="segmente" id="frise-duree" role="group" aria-label="Période affichée">
+              <button data-min="2">2 min</button>
+              <button data-min="10" class="actif">10 min</button>
+              <button data-min="60">1 h</button>
+            </div>
+          </div>
+        </div>
+        <div class="frise" id="frise"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Historique des changements</h2>
+          <div class="head-actions">
+            <select id="filtre-feu" aria-label="Filtrer par feu">
+              <option value="">Tous les feux</option>
+              <option value="passage_niveau">Passage à niveau</option>
+              <option value="passage_pieton">Passage piéton</option>
+            </select>
+            <button class="btn small ghost" id="btn-export-feux">Exporter CSV</button>
+          </div>
+        </div>
+        <div class="table-wrap compact haut">
+          <table>
+            <thead>
+              <tr><th>#</th><th>Date</th><th>Heure</th><th>Feu</th><th>Couleur</th><th>Durée</th><th>Source</th></tr>
+            </thead>
+            <tbody id="table-feux"></tbody>
+          </table>
+          <p class="empty" id="feux-vide">Aucun changement enregistré. Lancez un train ou appuyez sur le bouton piéton.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= PASSAGE PIÉTON ================= -->
+    <section class="panel" id="tab-pieton" role="tabpanel">
+      <div class="stats">
+        <div class="stat accent">
+          <span class="stat-label">Total des appuis</span>
+          <span class="stat-value" id="p-total">0</span>
+          <span class="stat-sub" id="p-repartition">0 maquette · 0 simulation</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Aujourd'hui</span>
+          <span class="stat-value" id="p-jour">0</span>
+          <span class="stat-sub" id="p-jour-sub">appui(s) depuis minuit</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">7 derniers jours</span>
+          <span class="stat-value" id="p-semaine">0</span>
+          <span class="stat-sub" id="p-moyenne">0 par jour en moyenne</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Dernier appui</span>
+          <span class="stat-value" id="p-dernier">–</span>
+          <span class="stat-sub" id="p-pointe">Heure de pointe : –</span>
+        </div>
+      </div>
+
+      <div class="grid">
+        <div class="card">
+          <div class="card-head">
+            <h2>Appuis par jour</h2>
+            <span class="muted small">7 derniers jours</span>
+          </div>
+          <svg id="graphique" class="graphique" viewBox="0 0 640 260" role="img" aria-label="Nombre d'appuis par jour"></svg>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>Derniers appuis</h2>
+            <button class="btn small ghost" id="btn-export-pieton">Exporter CSV</button>
+          </div>
+          <div class="table-wrap compact">
+            <table>
+              <thead>
+                <tr><th>#</th><th>Date</th><th>Heure</th><th>Source</th></tr>
+              </thead>
+              <tbody id="table-pieton"></tbody>
+            </table>
+            <p class="empty" id="pieton-vide">Aucun appui enregistré pour l'instant.</p>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2>Appuis selon l'heure de la journée</h2>
+          <span class="muted small">Tous les appuis enregistrés</span>
+        </div>
+        <svg id="graphique-heures" class="graphique" viewBox="0 0 960 200" role="img" aria-label="Nombre d'appuis selon l'heure"></svg>
       </div>
     </section>
 
     <!-- ================= HISTORIQUE ================= -->
-    <section class="panel" id="tab-historique">
+    <section class="panel" id="tab-historique" role="tabpanel">
       <div class="card">
         <div class="card-head">
-          <h2>Historique des passages</h2>
+          <h2>Historique des passages de train</h2>
           <div class="head-actions">
             <input type="date" id="filtre-date" aria-label="Filtrer par date" />
-            <button class="btn small" id="btn-export">Exporter CSV</button>
+            <button class="btn small ghost" id="btn-export">Exporter CSV</button>
           </div>
         </div>
         <div class="table-wrap">
@@ -172,6 +372,7 @@
                 <th>Date</th>
                 <th>Heure de détection</th>
                 <th>Durée de fermeture</th>
+                <th>Source</th>
                 <th>Statut</th>
               </tr>
             </thead>
@@ -182,37 +383,81 @@
       </div>
     </section>
 
+    <!-- ================= BASE DE DONNÉES ================= -->
+    <section class="panel" id="tab-base" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Structure de la base</h2>
+          <span class="badge" id="base-type">—</span>
+        </div>
+        <p class="intro">Le serveur Node.js (Express) reçoit les données du site et de la maquette, puis les enregistre dans
+          une base <strong>PostgreSQL</strong> composée de cinq tables. La table <code>changements_feux</code> est reliée à la table <code>feux</code> par une clé étrangère.</p>
+        <div class="archi" aria-label="Chemin des données">
+          <div class="archi-bloc"><strong>Maquette</strong><span>Arduino + capteurs + bouton</span></div>
+          <div class="archi-fleche">USB / série</div>
+          <div class="archi-bloc"><strong>Pont série</strong><span>pont-serie.js sur le PC</span></div>
+          <div class="archi-fleche">HTTP POST</div>
+          <div class="archi-bloc accent"><strong>Serveur</strong><span>Node.js · Express · API</span></div>
+          <div class="archi-fleche">SQL</div>
+          <div class="archi-bloc vert"><strong>Base</strong><span>PostgreSQL</span></div>
+          <div class="archi-fleche">HTTP GET</div>
+          <div class="archi-bloc"><strong>Site web</strong><span>ce tableau de bord</span></div>
+        </div>
+        <div class="tables-schema" id="tables-schema"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Requêtes SQL en direct</h2>
+          <span class="muted small">Cliquez sur une requête pour l'exécuter sur la base</span>
+        </div>
+        <div class="sql-zone">
+          <div class="sql-liste" id="sql-liste" role="list"></div>
+          <div class="sql-detail">
+            <pre class="sql-code" id="sql-code">Choisissez une requête dans la liste.</pre>
+            <div class="sql-meta" id="sql-meta"></div>
+            <div class="table-wrap compact" id="sql-resultat"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ================= PARAMÈTRES ================= -->
-    <section class="panel" id="tab-parametres">
+    <section class="panel" id="tab-parametres" role="tabpanel">
       <div class="card">
         <div class="card-head">
           <h2>Paramètres du système</h2>
+          <span class="muted small">Utilisés par la simulation, enregistrés dans la base</span>
         </div>
         <form id="form-params" class="form">
           <fieldset>
-            <legend>Délais (millisecondes)</legend>
-            <label>Feu orange <input type="number" name="duree_orange" min="0" step="100" /></label>
-            <label>Fermeture barrière <input type="number" name="duree_fermeture" min="0" step="100" /></label>
-            <label>Sécurité après sortie <input type="number" name="duree_securite" min="0" step="100" /></label>
-            <label>Ouverture barrière <input type="number" name="duree_ouverture" min="0" step="100" /></label>
+            <legend>Délais du passage à niveau (ms)</legend>
+            <label>Feu orange <input type="number" name="duree_orange" min="0" step="100" required /></label>
+            <label>Fermeture des barrières <input type="number" name="duree_fermeture" min="0" step="100" required /></label>
+            <label>Sécurité après sortie <input type="number" name="duree_securite" min="0" step="100" required /></label>
+            <label>Ouverture des barrières <input type="number" name="duree_ouverture" min="0" step="100" required /></label>
           </fieldset>
           <fieldset>
-            <legend>Capteurs et servo</legend>
-            <label>Distance de détection (cm) <input type="number" name="distance_detection" min="1" max="400" /></label>
-            <label>Angle ouvert (°) <input type="number" name="angle_ouvert" min="0" max="180" /></label>
-            <label>Angle fermé (°) <input type="number" name="angle_ferme" min="0" max="180" /></label>
+            <legend>Passage piéton (ms)</legend>
+            <label>Durée du feu rouge (traversée) <input type="number" name="duree_pieton" min="0" step="500" required /></label>
+          </fieldset>
+          <fieldset>
+            <legend>Capteurs et servos</legend>
+            <label>Distance de détection (cm) <input type="number" name="distance_detection" min="1" max="400" required /></label>
+            <label>Angle ouvert (°) <input type="number" name="angle_ouvert" min="0" max="180" required /></label>
+            <label>Angle fermé (°) <input type="number" name="angle_ferme" min="0" max="180" required /></label>
           </fieldset>
           <div class="form-actions">
             <button type="submit" class="btn primary">Enregistrer</button>
-            <button type="button" class="btn" id="btn-defaut">Valeurs par défaut</button>
-            <span class="form-msg" id="form-msg"></span>
+            <button type="button" class="btn ghost" id="btn-defaut">Valeurs par défaut</button>
+            <span class="form-msg" id="form-msg" role="status"></span>
           </div>
         </form>
       </div>
     </section>
   </main>
 
-  <footer>Projet scolaire · Passage à niveau automatisé</footer>
+  <footer>Projet scolaire · Passage à niveau automatisé · <span id="footer-stockage">—</span></footer>
 
   <script src="app.js"></script>
 </body>

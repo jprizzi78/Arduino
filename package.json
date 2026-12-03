@@ -1,6 +1,6 @@
 {
   "name": "passage-niveau-web",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "Interface web de supervision d'un passage à niveau automatisé (Arduino Mega)",
   "main": "server.js",
   "scripts": {
@@ -10,6 +10,7 @@
     "node": ">=18"
   },
   "dependencies": {
-    "express": "^4.19.2"
+    "express": "^4.19.2",
+    "pg": "^8.12.0"
   }
 }
